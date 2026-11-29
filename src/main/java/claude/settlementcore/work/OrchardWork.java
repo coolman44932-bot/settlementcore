@@ -120,6 +120,14 @@ public class OrchardWork extends RoomWork {
         return s.getBlock() instanceof CropBlock c && c.isMaxAge(s);
     }
 
+    /**
+     * A bed's earth a sapling is planted in: dirt, grass, podzol, mycelium, moss and mud ({@code #minecraft:substrate_overworld}). On 26.1
+     * {@code #minecraft:dirt} is only dirt, coarse dirt and rooted dirt, and an orchard asking it never planted on grass (2026-11-29).
+     */
+    static boolean earth(BlockState s) {
+        return s.is(BlockTags.SUBSTRATE_OVERWORLD);
+    }
+
     /** A sapling that grows into a tree: vanilla's, Pam's HarvestCraft's (made from eight fruit and any sapling). */
     public static boolean sapling(ItemStack s) {
         return s.getItem() instanceof BlockItem bi && bi.getBlock() instanceof SaplingBlock;
@@ -216,7 +224,7 @@ public class OrchardWork extends RoomWork {
                 continue;
             }
             BlockState a = level.getBlockState(up);
-            if (a.isAir() && level.getBlockState(ground).is(BlockTags.DIRT) && Bins.count(level, crates, OrchardWork::sapling) > 0) {
+            if (a.isAir() && earth(level.getBlockState(ground)) && Bins.count(level, crates, OrchardWork::sapling) > 0) {
                 BlockPos crate = nearest(crates, from);
                 return new Chore("fetching a sapling", crate, 2.6, 6, ground, (l, r) -> {
                     ItemStack got = Bins.take(l, crates, OrchardWork::sapling, 1);
@@ -533,7 +541,7 @@ public class OrchardWork extends RoomWork {
             if (!level.isLoaded(up)) {
                 continue;
             }
-            if (level.getBlockState(up).isAir() && level.getBlockState(ground).is(BlockTags.DIRT)) {
+            if (level.getBlockState(up).isAir() && earth(level.getBlockState(ground))) {
                 ItemStack s = Bins.take(level, crates, OrchardWork::sapling, 1);
                 if (!s.isEmpty() && !plant(level, ground, s)) {
                     Bins.insert(level, crates, s);
@@ -573,7 +581,7 @@ public class OrchardWork extends RoomWork {
                 continue;
             }
             BlockState a = level.getBlockState(sp.pos().above());
-            if (a.isAir() && level.getBlockState(sp.pos()).is(BlockTags.DIRT)) {
+            if (a.isAir() && earth(level.getBlockState(sp.pos()))) {
                 bare++;
             }
         }

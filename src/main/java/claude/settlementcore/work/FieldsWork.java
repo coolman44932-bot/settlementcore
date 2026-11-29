@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -164,7 +165,7 @@ public class FieldsWork extends RoomWork {
                         return null;
                     });
                 }
-            } else if (ground.is(Blocks.DIRT) || ground.is(Blocks.COARSE_DIRT) || ground.is(Blocks.ROOTED_DIRT)) {
+            } else if (ground.is(BlockTags.DIRT) || ground.is(Blocks.GRASS_BLOCK)) {   // a hoe tills grass too: a dried plot grown over
                 return new Chore("hoeing", crop, 2.2, workTicks(rat, 10), plot, (l, r) -> {
                     if (l.isLoaded(crop) && l.getBlockState(crop).isAir()) {
                         l.setBlock(plot, Blocks.FARMLAND.defaultBlockState(), Block.UPDATE_ALL);

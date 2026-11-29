@@ -147,15 +147,16 @@ public class DigJob {
     }
 
     /**
-     * The ground itself: stone and deepslate, dirt, sand and gravel, ores, clay, dripstone, calcite, the
-     * cave's moss and vines and lichen, sculk, amethyst, and air and water and lava. Not cobblestone,
+     * The ground itself: stone and deepslate, dirt, grass, moss and mud (26.1's substrate tag: its dirt tag is only
+     * dirt), sand and gravel, ores, clay, dripstone, calcite, the cave's vines and lichen, sculk, amethyst, and air
+     * and water and lava. Not cobblestone,
      * planks, bricks or anything else a player (or a dungeon) could have put there; nor blackstone, bone,
      * nylium or soul soil, which the rooms are furnished with (the Realm of Ruin's rock is tuff, deepslate,
      * gravel, mud and dirt, all ground here; its bone and soul-soil patches are left standing).
      */
     public static boolean natural(BlockState s) {
         return s.isAir() || !s.getFluidState().isEmpty()
-                || s.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD) || s.is(net.minecraft.tags.BlockTags.DIRT)
+                || s.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD) || s.is(net.minecraft.tags.BlockTags.SUBSTRATE_OVERWORLD)
                 || s.is(net.minecraft.tags.BlockTags.SAND) || s.is(net.neoforged.neoforge.common.Tags.Blocks.GRAVELS)
                 || s.is(net.neoforged.neoforge.common.Tags.Blocks.ORES) || s.is(net.minecraft.tags.BlockTags.CAVE_VINES)
                 || s.is(net.minecraft.tags.BlockTags.SCULK_REPLACEABLE) || s.is(net.minecraft.tags.BlockTags.MOSS_REPLACEABLE)
