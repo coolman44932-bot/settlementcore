@@ -115,6 +115,7 @@ public class GroundTagsGameTests {
             OrchardWork o = orchard(h, t, BEDS.length);
             Fake rat = Fake.at(level, t, h.absolutePos(new BlockPos(12, 4, 12)), null);
             rat.setInvulnerable(true);
+            rat.hands = true;                                    // it holds the sapling it fetches (the stub's hands are empty otherwise)
             List<String> did = new ArrayList<>();
             for (int i = 0; i < BEDS.length + 1; i++) {
                 Chore fetch = o.nextChore(level, rat);

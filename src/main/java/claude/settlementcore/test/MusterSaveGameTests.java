@@ -47,6 +47,9 @@ public class MusterSaveGameTests {
         boolean saved = true;
         /** Whether it is a room's crew (DigCrowdGameTests: a crew settler at a chore is not shoved). */
         boolean crew;
+        /** Whether it keeps what it is handed (GroundTagsGameTests: a chore's fetch leg puts the load in its hands); off, it holds nothing. */
+        boolean hands;
+        ItemStack load = ItemStack.EMPTY;
 
         @SuppressWarnings("unchecked")
         Fake(ServerLevel level, Settlement home) {
@@ -117,11 +120,14 @@ public class MusterSaveGameTests {
 
         @Override
         public ItemStack carried() {
-            return ItemStack.EMPTY;
+            return hands ? load : ItemStack.EMPTY;
         }
 
         @Override
         public void carry(ItemStack load) {
+            if (hands) {
+                this.load = load;
+            }
         }
 
         @Override
