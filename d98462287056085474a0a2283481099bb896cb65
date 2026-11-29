@@ -1,0 +1,1 @@
+REVIEW PASS d9846228: Fake gets opt-in hands (default off, set only in the orchard test); assertions hold on the fixed code (4 planted, stone bare, 1 of 5 saplings left) and the test still fails on the old code. Fix round of bed05a2 (PASS WITH NOTES).
