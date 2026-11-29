@@ -1,0 +1,1 @@
+REVIEW PASS WITH NOTES bed05a25: orchard/field/dig changes correct; 3 of 4 new tests fail on old code for the stated reason (the dig-ground test passes on both: the tags already covered it); nothing compiled or run at review time. Notes: DigJob.natural javadoc wraps oddly; FieldsWork re-hoes a once-farmland plot a player turned to grass.
