@@ -174,18 +174,131 @@ tasks.register('testraceJar', Jar) {
     archiveBaseName = 'settlementcore-testrace'
     from sourceSets.testrace.output
 }
-tasks.named('assemble') { dependsOn 'testraceJar' }
+tasks.named('assemble') { dependsOn 'testraceJar', 'fullJar' }
+
+// Two jars of the engine (2026-12-14, the user: "strip the test stuff out" of the jars he puts on CurseForge):
+//  jar     build/libs/settlementcore-<version>.jar: the PLAYER jar, what CurseForge and the user's instance get. The GameTest code
+//          (claude/settlementcore/test/) and the test-only templates are left out, all but `keptTestClasses`.
+//  fullJar build/libs/settlementcore-full-<version>.jar: the whole main output, as `jar` was up to 0.5.7. A race pins THIS one in
+//          its libs/ (libs/settlementcore.pin: its sha256, and the player jar's as player_sha256), since its GameTests compile and
+//          run against the engine's test package (SurvivalGod, TestPos, BatchWorld ...). Players never get it.
+// The dev runs (runClient, runGameTestServer, runBridgeClient ...) load the source sets' output, never either jar.
+//
+// What is kept: every race calls test.GameTests.register(container, modBus) from its constructor (and CoreMod calls registerEngine),
+// the published ones too (Khazuk! 0.14.2 and the Waaagh! 0.7.2 import claude.settlementcore.test.GameTests), so GameTests stays at
+// that name, with every class of the test package its constant pool names, transitively: what loading, verifying, linking or
+// reflecting over it can ask for. Where GameTests are off (a player's game) both methods return at once and HotSpot loads GameTests
+// alone (measured 2026-12-14 with -Xlog:class+load); the rest of the closure is kept so that no other JVM's verifier and no
+// reflection over GameTests (getDeclaredMethods needs WorldConditions and GameTests$BatchEnvironment$Run) meets a missing class.
+// checkPlayerJar works that closure out again from the compiled classes and fails if this list is not exactly it.
+def testPackage = 'claude/settlementcore/test/'
+def keptTestClasses = [
+        'GameTests', 'GameTests$BatchEnvironment', 'GameTests$BatchEnvironment$Run', 'GameTests$Current', 'GameTests$Ends',
+        'GameTests$Planned',
+        'GameTest', 'GameTestHolder', 'BeforeBatch', 'AfterBatch',                  // the annotations it reads
+        'BatchWorld', 'BatchWorld$All', 'BatchWorld$Rule', 'BatchWorld$Weather',    // a batch's world, which it sets
+        'WorldConditions', 'WorldConditions$1', 'WorldConditions$Saved',
+        'TestWatchdog', 'TestWatchdog$1', 'TestWatchdog$Unforced', 'TestWatchdog$Wait',   // GameTests$Ends tells it of each batch
+]
+// the GameTests' own templates: the engine's tests' digsite and SitingGameTests' raise_test_platform (a room only the tests register)
+def testTemplates = ['data/settlementcore/structure/digsite.nbt', 'data/settlementcore/structure/room/raise_test_platform.nbt']
+def engineManifest = [
+        'Specification-Title'     : 'Settlement Core',
+        'Specification-Version'   : project.version,
+        'Implementation-Title'    : 'Settlement Core',
+        'Implementation-Version'  : project.version
+]
 
 jar {
     manifest {
-        attributes([
-                'Specification-Title'     : 'Settlement Core',
-                'Specification-Version'   : project.version,
-                'Implementation-Title'    : 'Settlement Core',
-                'Implementation-Version'  : project.version
-        ])
+        attributes(engineManifest)
+    }
+    exclude { FileTreeElement e ->
+        def p = e.relativePath.pathString
+        if (testTemplates.contains(p)) {
+            return true
+        }
+        if (e.directory || !p.startsWith(testPackage)) {
+            return false
+        }
+        return !(p.endsWith('.class') && keptTestClasses.contains(p.substring(testPackage.length(), p.length() - '.class'.length())))
+    }
+    includeEmptyDirs = false                                // no empty structure/room/ left where the test platform was
+}
+
+tasks.register('fullJar', Jar) {
+    group = 'build'
+    description = "Builds the engine's full jar (the player jar plus its GameTest code and templates): the one a race pins in libs/."
+    archiveBaseName = 'settlementcore-full'
+    from sourceSets.main.output
+    manifest {
+        attributes(engineManifest)
     }
 }
+
+// The player jar holds no test class but the kept ones and no test template, and the kept list is exactly what GameTests and the
+// engine's own (non-test) classes name in the test package, transitively (class names in each class file's constant pool, and
+// dotted names in its strings). Runs after every `jar`.
+tasks.register('checkPlayerJar') {
+    group = 'verification'
+    description = 'Fails if the player jar holds test code beyond the classes GameTests needs, or a test template.'
+    def playerJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    def classDirs = sourceSets.main.output.classesDirs
+    inputs.file(playerJar)
+    inputs.files(classDirs)
+    inputs.property('kept', keptTestClasses)
+    inputs.property('templates', testTemplates)
+    doLast {
+        def text = [:]                                      // every compiled class, by its path without .class
+        classDirs.files.findAll { it.isDirectory() }.each { dir ->
+            dir.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+                if (f.name.endsWith('.class')) {
+                    def rel = dir.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+                    text[rel.substring(0, rel.length() - '.class'.length())] = new String(f.bytes, 'ISO-8859-1')
+                }
+            }
+        }
+        def slashed = java.util.regex.Pattern.compile('claude/settlementcore/test/[A-Za-z0-9_$]+')
+        def dotted = java.util.regex.Pattern.compile('claude\\.settlementcore\\.test\\.[A-Za-z0-9_$]+')
+        def refs = { String body ->
+            def out = [] as Set
+            def m = slashed.matcher(body)
+            while (m.find()) { out << m.group() }
+            m = dotted.matcher(body)
+            while (m.find()) { out << m.group().replace('.', '/') }
+            out.findAll { text.containsKey(it) } as Set
+        }
+        def roots = [testPackage + 'GameTests'] as Set
+        text.each { name, body -> if (!name.startsWith(testPackage)) { roots.addAll(refs(body)) } }
+        def closure = [] as Set
+        def todo = roots as List
+        while (!todo.isEmpty()) {
+            def c = todo.remove(todo.size() - 1)
+            if (closure.add(c)) {
+                todo.addAll(refs(text[c]))
+            }
+        }
+        def kept = keptTestClasses.collect { testPackage + it } as Set
+        def problems = []
+        (closure - kept).sort().each { problems << "${it} is named by GameTests or the engine's own code, but not kept: add it to keptTestClasses" }
+        (kept - closure).sort().each { problems << "${it} is kept, but nothing GameTests or the engine's own code reaches names it: take it out of keptTestClasses" }
+        def jarFile = playerJar.get().asFile
+        new java.util.zip.ZipFile(jarFile).withCloseable { z ->
+            def names = z.entries().collect { it.name }.findAll { !it.endsWith('/') }
+            names.findAll { it.startsWith(testPackage) }.each { n ->
+                if (!(n.endsWith('.class') && kept.contains(n.substring(0, n.length() - '.class'.length())))) {
+                    problems << "${jarFile.name} holds the test file ${n}"
+                }
+            }
+            kept.each { c -> if (!names.contains(c + '.class')) { problems << "${jarFile.name} lacks ${c}.class, which GameTests needs" } }
+            testTemplates.each { t -> if (names.contains(t)) { problems << "${jarFile.name} holds the test template ${t}" } }
+        }
+        if (!problems.isEmpty()) {
+            throw new GradleException("The player jar is not what it should be:\n  " + problems.join('\n  '))
+        }
+    }
+}
+tasks.named('jar') { finalizedBy 'checkPlayerJar' }
 
 // The compile classpath as a file, for a plain-javac typecheck between gradle turns (tools/typecheck.py)
 tasks.register('writeCompileClasspath') {

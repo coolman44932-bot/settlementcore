@@ -1,6 +1,7 @@
 """The all-mods run: every 26.1 mod's GameTests in one server, with the user's mods loaded together on THIS engine, as his game has them.
 
-    python tools/together.py prepare                      the deployed jars, from the ship records (block bench/ships, on the PC)
+    python tools/together.py prepare                      the deployed jars, from the ship records (block bench/ships, on the PC);
+                                                          a race's full jar (its GameTests in it) where its ship archived one
     python tools/together.py prepare --release khazuk=laptop-48999eac:khazuk-0.14.2.jar:<sha256> ...
                                                           the same jars from the mods' GitHub releases (the laptop; prepare on the PC
                                                           prints this line)
@@ -137,7 +138,9 @@ def jar_info(path):
 # ------------------------------------------------------------------ where the deployed jars are
 
 def histories(ships):
-    """{mod: (file, sha8, full sha256 or None, release tag or None)} of every ship history's newest deployed set, but the engine's."""
+    """{mod: (file, sha8, full sha256 or None, release tag or None)} of every ship history's newest deployed set, but the engine's.
+    Where a ship also archived a member's full jar ("full_jars"/"full_files": the jar with its GameTests, since the player jars leave
+    them out, 2026-12-14), that one stands for the member: this run is for the mods' GameTests."""
     out = {}
     for p in sorted(glob.glob(os.path.join(ships, "deploys_*.json"))):
         mod = os.path.basename(p)[len("deploys_"):-len(".json")]
@@ -153,6 +156,8 @@ def histories(ships):
         release = re.search(r"\brelease (laptop-[0-9a-f]+)", built)
         for name, file in last["files"].items():
             s8 = last["jars"].get(name)
+            if (last.get("full_files") or {}).get(name) and (last.get("full_jars") or {}).get(name):
+                file, s8 = last["full_files"][name], last["full_jars"][name]
             full = re.search(re.escape(file) + r"=([0-9a-f]{64})", built)
             out.setdefault(mod, []).append((file, s8, full.group(1) if full else None, release.group(1) if release else None))
     return out

@@ -21,7 +21,8 @@ tests register from its jar's scan data as they do in the user's game. The dev r
 on its classpath; `prepare` never copies a jar holding one of those mod ids (two copies of a mod id stop FML).
 
 On the PC, from the ship records (`block bench/ships`: each mod's newest deployed jar, checked against its recorded hash, named as
-deployed):
+deployed; since the player jars leave the GameTests out (2026-12-14), a race whose ship archived its full jar, `<mod>-full-<v>.jar`,
+comes in as that one, so its tests still run here):
 
 ```powershell
 python tools/together.py prepare
@@ -121,8 +122,9 @@ at its reserve cap (people + crews + reserve = 24) it made nobody. A Heart's rou
 
 ### A race's own soak
 
-A race reuses the sampler in its own GameTest (its jar depends on the engine, so `claude.settlementcore.test.Soak` is there wherever its
-tests run):
+A race reuses the sampler in its own GameTest (its tests run against the engine's full jar, `settlementcore-full-<v>.jar` in its
+`libs/`, so `claude.settlementcore.test.Soak` is there wherever its tests run; the player jar leaves it out, README "The player
+jar and the full jar"):
 
 ```java
 @GameTest(template = "arena", timeoutTicks = Soak.MAX_TICKS, batch = "soak")
