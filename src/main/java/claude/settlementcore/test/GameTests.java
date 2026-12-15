@@ -118,7 +118,15 @@ public final class GameTests {
             String ns = holder.getAnnotation(GameTestHolder.class).value();
             DeferredRegister<Consumer<GameTestHelper>> fns = functions.computeIfAbsent(ns, n -> DeferredRegister.create(Registries.TEST_FUNCTION, n));
             world(holder.getAnnotationsByType(BatchWorld.class), ns, holder.getName());
-            List<Method> methods = new ArrayList<>(Arrays.asList(holder.getDeclaredMethods()));
+            List<Method> methods;
+            try {
+                methods = new ArrayList<>(Arrays.asList(holder.getDeclaredMethods()));
+            } catch (LinkageError ex) {
+                // a holder whose tests use what this engine jar leaves out (the player jar has no SurvivalGod, TestPos...): its tests
+                // can't run here, and the mod must still load (the laptop's dev client of the 0.5.8 player jar with Khazuk! 0.14.2)
+                LOG.warn("{}'s GameTests in {} are skipped: {} (this engine jar has no test kit; the full jar has)", mod.getModId(), holder.getName(), ex.toString());
+                continue;
+            }
             methods.sort(Comparator.comparing(Method::getName));
             for (Method m : methods) {
                 hook(m, ns);
@@ -185,6 +193,9 @@ public final class GameTests {
                         out.add(Class.forName(name, true, GameTests.class.getClassLoader()));
                     } catch (ClassNotFoundException ex) {
                         throw new IllegalStateException("cannot load GameTest holder " + name, ex);
+                    } catch (LinkageError ex) {
+                        // its static setup names what this engine jar leaves out (the player jar has no test kit): skipped, the mod loads
+                        LOG.warn("GameTest holder {} is skipped: {} (this engine jar has no test kit; the full jar has)", name, ex.toString());
                     }
                 });
         return out;
