@@ -1,0 +1,1 @@
+REVIEW PASS 84f5300 (as fixed by 7defcce): the broad LinkageError swallow is narrowed and ordered correctly, and the notes are applied. 84f5300bc07129f4a6d7f755229ccb89ff0961d5
