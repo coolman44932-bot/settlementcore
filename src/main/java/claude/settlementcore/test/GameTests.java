@@ -115,18 +115,18 @@ public final class GameTests {
         Map<String, DeferredRegister<Consumer<GameTestHelper>>> functions = new LinkedHashMap<>();
         List<Planned> planned = new ArrayList<>();
         for (Class<?> holder : holders) {
-            String ns = holder.getAnnotation(GameTestHolder.class).value();
-            DeferredRegister<Consumer<GameTestHelper>> fns = functions.computeIfAbsent(ns, n -> DeferredRegister.create(Registries.TEST_FUNCTION, n));
-            world(holder.getAnnotationsByType(BatchWorld.class), ns, holder.getName());
             List<Method> methods;
             try {
                 methods = new ArrayList<>(Arrays.asList(holder.getDeclaredMethods()));
-            } catch (LinkageError ex) {
+            } catch (NoClassDefFoundError ex) {
                 // a holder whose tests use what this engine jar leaves out (the player jar has no SurvivalGod, TestPos...): its tests
                 // can't run here, and the mod must still load (the laptop's dev client of the 0.5.8 player jar with Khazuk! 0.14.2)
-                LOG.warn("{}'s GameTests in {} are skipped: {} (this engine jar has no test kit; the full jar has)", mod.getModId(), holder.getName(), ex.toString());
+                skipWithoutKit(holder.getName(), ex);
                 continue;
             }
+            String ns = holder.getAnnotation(GameTestHolder.class).value();
+            DeferredRegister<Consumer<GameTestHelper>> fns = functions.computeIfAbsent(ns, n -> DeferredRegister.create(Registries.TEST_FUNCTION, n));
+            world(holder.getAnnotationsByType(BatchWorld.class), ns, holder.getName());
             methods.sort(Comparator.comparing(Method::getName));
             for (Method m : methods) {
                 hook(m, ns);
@@ -193,12 +193,36 @@ public final class GameTests {
                         out.add(Class.forName(name, true, GameTests.class.getClassLoader()));
                     } catch (ClassNotFoundException ex) {
                         throw new IllegalStateException("cannot load GameTest holder " + name, ex);
-                    } catch (LinkageError ex) {
-                        // its static setup names what this engine jar leaves out (the player jar has no test kit): skipped, the mod loads
-                        LOG.warn("GameTest holder {} is skipped: {} (this engine jar has no test kit; the full jar has)", name, ex.toString());
+                    } catch (NoClassDefFoundError ex) {
+                        skipWithoutKit(name, ex);           // its static setup names what this engine jar leaves out
                     }
                 });
         return out;
+    }
+
+    /**
+     * A holder that names a class of the engine's test kit, in an engine jar without the kit (the player jar): skipped with a WARN, so
+     * the race still loads. Anything else fails, as a missing class always did: a holder broken another way, or a missing kit class
+     * where the kit IS here (the full jar on the laptop's runs), must never silently drop tests (the review of 84f5300).
+     */
+    private static void skipWithoutKit(String holder, NoClassDefFoundError ex) {
+        String missing = String.valueOf(ex.getMessage()).replace('/', '.');
+        String kit = GameTests.class.getPackageName() + ".";        // built at runtime: checkPlayerJar reads dotted names in strings
+        if (missing.startsWith(kit) && !testKitHere()) {
+            LOG.warn("GameTest holder {} is skipped: it needs {}, which this engine jar leaves out (the full jar has the test kit)", holder, missing);
+            return;
+        }
+        throw new IllegalStateException("cannot load GameTest holder " + holder, ex);
+    }
+
+    /** Whether this engine jar carries its test kit (the full jar does, the player jar doesn't). */
+    private static boolean testKitHere() {
+        try {
+            Class.forName(GameTests.class.getPackageName() + ".Survival" + "God", false, GameTests.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException | LinkageError ex) {
+            return false;
+        }
     }
 
     /** Records the batch worlds declared on a holder or a method; two different ones for one batch fail the registration. */
