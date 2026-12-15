@@ -1,0 +1,1 @@
+REVIEW PASS WITH NOTES 01829ba8: the kept closure matches GameTests' real references (the published 0.14.2 and 0.7.2 constructor call is safe), no non-test code needs the stripped templates, and the jar stays reproducible. 01829ba8d0ec533a35c61d3305b2b0237ab56e6b
