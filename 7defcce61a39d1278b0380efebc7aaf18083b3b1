@@ -1,0 +1,1 @@
+REVIEW PASS 7defcce: only a missing test-kit class in a kit-less jar is skipped before any registration, and the SurvivalGod probe string cannot enter the checkPlayerJar closure. 7defcce61a39d1278b0380efebc7aaf18083b3b1
